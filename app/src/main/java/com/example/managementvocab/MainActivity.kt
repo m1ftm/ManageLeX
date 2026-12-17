@@ -15,7 +15,7 @@ import java.time.temporal.ChronoUnit
 
 data class Word(val en:String, val fa:String, val category:String)
 
-class MainActivity : Activity() {
+class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
     private val words = listOf(
