@@ -87,6 +87,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var revealed = false
     private lateinit var root: LinearLayout
     private lateinit var cardText: TextView
+    private lateinit var speakButton: Button
     private lateinit var progress: TextView
     private lateinit var reveal: Button
     private lateinit var answerRow: LinearLayout
