@@ -6,6 +6,8 @@ import android.graphics.Typeface
 import android.view.Gravity
 import android.widget.*
 import android.content.Context
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
