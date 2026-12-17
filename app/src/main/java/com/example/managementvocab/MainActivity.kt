@@ -216,19 +216,21 @@ card.addView(speakButton, LinearLayout.LayoutParams(-1, -2))
         renderCard()
     }
     override fun onInit(status: Int) {
-    if (status == TextToSpeech.SUCCESS) {
-        val result = textToSpeech?.setLanguage(Locale.US)
-        ttsReady = result != TextToSpeech.LANG_MISSING_DATA &&
-                result != TextToSpeech.LANG_NOT_SUPPORTED
+        if (status == TextToSpeech.SUCCESS) {
+            val result = textToSpeech?.setLanguage(Locale.US)
+            ttsReady = result != TextToSpeech.LANG_MISSING_DATA &&
+                    result != TextToSpeech.LANG_NOT_SUPPORTED
+        }
+        if (::speakButton.isInitialized) {
+            speakButton.isEnabled = ttsReady
+        }
     }
-    if (::speakButton.isInitialized) {
-    speakButton.isEnabled = ttsReady
+
+    override fun onDestroy() {
+        textToSpeech?.stop()
+        textToSpeech?.shutdown()
+        super.onDestroy()
+    }
 }
-}
-}
-override fun onDestroy() {
-    textToSpeech?.stop()
-    textToSpeech?.shutdown()
-    super.onDestroy()
-}
+
 
