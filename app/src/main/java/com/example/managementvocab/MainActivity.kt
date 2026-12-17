@@ -26,8 +26,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
-
-    private val words = listOf(
         private val words = WordBank.words
 
     private val prefs by lazy {
