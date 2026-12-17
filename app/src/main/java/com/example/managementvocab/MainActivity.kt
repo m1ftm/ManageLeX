@@ -17,7 +17,7 @@ data class Word(val en:String, val fa:String, val category:String)
 
 class MainActivity : Activity() {
     private var textToSpeech: TextToSpeech? = null
-private var ttsReady = false
+    private var ttsReady = false
     private val words = listOf(
         Word("Management","مدیریت","مبانی مدیریت"),
         Word("Leadership","رهبری","رفتار سازمانی"),
