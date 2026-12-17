@@ -225,5 +225,9 @@ card.addView(speakButton, LinearLayout.LayoutParams(-1, -2))
     speakButton.isEnabled = ttsReady
 }
 }
+}override fun onDestroy() {
+    textToSpeech?.stop()
+    textToSpeech?.shutdown()
+    super.onDestroy()
 }
 
