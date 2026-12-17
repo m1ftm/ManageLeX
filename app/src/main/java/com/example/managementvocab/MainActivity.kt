@@ -202,7 +202,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         prefs.edit().putInt("done", index).apply()
         revealed = false
         renderCard()
-    }override fun onInit(status: Int) {
+    }
+    override fun onInit(status: Int) {
     if (status == TextToSpeech.SUCCESS) {
         val result = textToSpeech?.setLanguage(Locale.US)
         ttsReady = result != TextToSpeech.LANG_MISSING_DATA &&
