@@ -220,7 +220,7 @@ object WordBank {
         Word("market decision", "تصمیم بازاری", "بازاریابی"),
         Word("customer decision", "تصمیم مشتری", "بازاریابی"),
         Word("digital decision", "تصمیم دیجیتال", "مدیریت فناوری"),
-                Word("strategic demand", "تقاضای راهبردی", "مدیریت استراتژیک"),
+        Word("strategic demand", "تقاضای راهبردی", "مدیریت استراتژیک"),
         Word("operational demand", "تقاضای عملیاتی", "مدیریت عملیات"),
         Word("organizational demand", "تقاضای سازمانی", "مدیریت سازمان"),
         Word("financial demand", "تقاضای مالی", "مدیریت مالی"),
