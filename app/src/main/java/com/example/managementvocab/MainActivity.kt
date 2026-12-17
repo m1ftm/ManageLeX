@@ -200,5 +200,3 @@ class MainActivity : Activity() {
     }
 }
 
-import android.speech.tts.TextToSpeech
-import java.util.Locale
