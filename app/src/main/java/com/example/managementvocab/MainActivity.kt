@@ -221,6 +221,9 @@ card.addView(speakButton, LinearLayout.LayoutParams(-1, -2))
         ttsReady = result != TextToSpeech.LANG_MISSING_DATA &&
                 result != TextToSpeech.LANG_NOT_SUPPORTED
     }
+    if (::speakButton.isInitialized) {
+    speakButton.isEnabled = ttsReady
+}
 }
 }
 
