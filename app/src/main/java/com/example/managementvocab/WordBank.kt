@@ -546,3 +546,5 @@ object WordBank {
         Word("market negotiation", "مذاکره بازاری", "بازاریابی"),
         Word("customer negotiation", "مذاکره با مشتری", "بازاریابی"),
         Word("digital negotiation", "مذاکره دیجیتال", "مدیریت فناوری")
+    )
+}
