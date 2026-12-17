@@ -199,3 +199,6 @@ class MainActivity : Activity() {
         renderCard()
     }
 }
+
+import android.speech.tts.TextToSpeech
+import java.util.Locale
