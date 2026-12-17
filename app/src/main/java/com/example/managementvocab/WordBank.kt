@@ -110,8 +110,7 @@ object WordBank {
         Word("project capital", "سرمایه پروژه", "مدیریت پروژه"),
         Word("market capital", "سرمایه بازار", "مدیریت مالی"),
         Word("customer capital", "سرمایه مشتری", "بازاریابی"),
-        Word("digital capital", "سرمایه دیجیتال", "مدیریت فناوری")
-    )
+        Word("digital capital", "سرمایه دیجیتال", "مدیریت فناوری"),
             Word("strategic change", "تغییر راهبردی", "مدیریت تغییر"),
         Word("operational change", "تغییر عملیاتی", "مدیریت تغییر"),
         Word("organizational change", "تغییر سازمانی", "مدیریت تغییر"),
