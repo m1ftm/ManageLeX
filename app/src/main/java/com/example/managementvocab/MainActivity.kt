@@ -155,6 +155,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             elevation = 5f
         }
         card.addView(cardText, LinearLayout.LayoutParams(-1, 210))
+        speakButton = Button(this).apply {
+    text = "🔊 شنیدن تلفظ آمریکایی"
+    isEnabled = ttsReady
+    setOnClickListener {
+        val word = todayWords.getOrNull(index)
+        word?.let {
+            textToSpeech?.speak(it.en, TextToSpeech.QUEUE_FLUSH, null, "managelex_word")
+        }
+    }
+}
+card.addView(speakButton, LinearLayout.LayoutParams(-1, -2))
         reveal = Button(this).apply { text = "نمایش معنی" }
         answerRow = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
         root.addView(title, LinearLayout.LayoutParams(-1, -2))
