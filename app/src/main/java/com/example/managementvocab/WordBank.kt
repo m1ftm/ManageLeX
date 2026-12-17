@@ -328,8 +328,7 @@ object WordBank {
         Word("project execution", "اجرای پروژه", "مدیریت پروژه"),
         Word("market execution", "اجرای برنامه بازاریابی", "بازاریابی"),
         Word("customer execution", "اجرای برنامه مشتری", "بازاریابی"),
-        Word("digital execution", "اجرای دیجیتال", "مدیریت فناوری")
-}
+        Word("digital execution", "اجرای دیجیتال", "مدیریت فناوری"),
         Word("strategic experience", "تجربه راهبردی", "مدیریت استراتژیک"),
         Word("operational experience", "تجربه عملیاتی", "مدیریت عملیات"),
         Word("organizational experience", "تجربه سازمانی", "مدیریت سازمان"),
