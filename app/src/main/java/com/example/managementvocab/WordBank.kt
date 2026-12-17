@@ -219,7 +219,7 @@ object WordBank {
         Word("project decision", "تصمیم پروژه‌ای", "مدیریت پروژه"),
         Word("market decision", "تصمیم بازاری", "بازاریابی"),
         Word("customer decision", "تصمیم مشتری", "بازاریابی"),
-        Word("digital decision", "تصمیم دیجیتال", "مدیریت فناوری")
+        Word("digital decision", "تصمیم دیجیتال", "مدیریت فناوری"),
                 Word("strategic demand", "تقاضای راهبردی", "مدیریت استراتژیک"),
         Word("operational demand", "تقاضای عملیاتی", "مدیریت عملیات"),
         Word("organizational demand", "تقاضای سازمانی", "مدیریت سازمان"),
@@ -230,7 +230,6 @@ object WordBank {
         Word("market demand", "تقاضای بازار", "بازاریابی"),
         Word("customer demand", "تقاضای مشتری", "بازاریابی"),
         Word("digital demand", "تقاضای دیجیتال", "مدیریت فناوری"),
-
         Word("strategic deployment", "استقرار راهبردی", "مدیریت استراتژیک"),
         Word("operational deployment", "استقرار عملیاتی", "مدیریت عملیات"),
         Word("organizational deployment", "استقرار سازمانی", "مدیریت سازمان"),
@@ -437,7 +436,7 @@ object WordBank {
         Word("project leadership", "رهبری پروژه", "مدیریت پروژه"),
         Word("market leadership", "رهبری بازار", "بازاریابی"),
         Word("customer leadership", "رهبری مشتری‌محور", "بازاریابی"),
-        Word("digital leadership", "رهبری دیجیتال", "مدیریت فناوری")
+        Word("digital leadership", "رهبری دیجیتال", "مدیریت فناوری"),
                 Word("strategic learning", "یادگیری راهبردی", "مدیریت استراتژیک"),
         Word("operational learning", "یادگیری عملیاتی", "مدیریت عملیات"),
         Word("organizational learning", "یادگیری سازمانی", "مدیریت دانش"),
