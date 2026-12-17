@@ -178,6 +178,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val w = todayWords[index]
         progress.text = "واژه ${index+1} از ${todayWords.size}  •  ${w.category}"
         cardText.text = w.en
+        val speak = Button(this).apply {
+    text = "🔊 شنیدن تلفظ"
+    isEnabled = ttsReady
+    setOnClickListener {
+        textToSpeech?.speak(w.en, TextToSpeech.QUEUE_FLUSH, null, "managelex_word")
+    }
+}
+answerRow.addView(speak)
         reveal.visibility = android.view.View.VISIBLE
         reveal.text = if (revealed) w.fa else "نمایش معنی"
         reveal.setOnClickListener { revealed = true; reveal.text = "${w.fa}\n\nبلدی؟ پاسخ را انتخاب کن."; showAnswers() }
