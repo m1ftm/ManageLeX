@@ -26,12 +26,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
-        private val words = WordBank.words
+    private val words = WordBank.words
 
     private val prefs by lazy {
         getSharedPreferences("study", Context.MODE_PRIVATE)
     }
 
+    private var lesson = 0
     private var todayWords = listOf<Word>()
     private var index = 0
     private var revealed = false
@@ -44,71 +45,141 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var categoryLabel: TextView
     private lateinit var reveal: MaterialButton
     private lateinit var answerRow: LinearLayout
+    private lateinit var lessonNav: LinearLayout
+    private lateinit var previousButton: MaterialButton
+    private lateinit var nextButton: MaterialButton
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
+    private fun todayLesson(): Int {
+        return ChronoUnit.DAYS.between(
+            LocalDate.of(2026, 1, 1),
+            LocalDate.now()
+        ).toInt().coerceAtLeast(0)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         textToSpeech = TextToSpeech(this, this)
-        buildToday()
+
+        val savedLesson = prefs.getInt("current_lesson", 0)
+        lesson = maxOf(savedLesson, todayLesson())
+
+        // سازگاری با اطلاعات نسخه قبلی برنامه
+        migrateOldData()
+
+        prefs.edit().putInt("current_lesson", lesson).apply()
+
+        loadLesson()
         showScreen()
     }
 
-    private fun buildToday() {
+    private fun migrateOldData() {
         val today = LocalDate.now().toString()
-        val savedDate = prefs.getString("date", "") ?: ""
+        val oldDate = prefs.getString("date", "") ?: ""
 
-        if (savedDate != today) {
-            val due = JSONArray(prefs.getString("wrong", "[]"))
-            val dueWords = mutableListOf<Word>()
+        val currentKey = "lesson_${lesson}_words"
 
-            for (i in 0 until due.length()) {
-                val id = due.optInt(i, -1)
-                if (id in words.indices) dueWords.add(words[id])
+        if (!prefs.contains(currentKey) && oldDate == today) {
+            val oldWords = JSONArray(
+                prefs.getString("today", "[]")
+            )
+
+            if (oldWords.length() > 0) {
+                prefs.edit().putString(
+                    currentKey,
+                    oldWords.toString()
+                ).putInt(
+                    "lesson_${lesson}_done",
+                    prefs.getInt("done", 0)
+                ).apply()
             }
 
-            val dayNumber = ChronoUnit.DAYS.between(
-                LocalDate.of(2026, 1, 1),
-                LocalDate.now()
-            ).toInt().coerceAtLeast(0)
+            val oldWrong = JSONArray(
+                prefs.getString("wrong", "[]")
+            )
 
-            val chosen = mutableListOf<Word>()
-            chosen.addAll(dueWords.distinctBy { it.en })
-
-            var cursor = (dayNumber * 7) % words.size
-
-            while (chosen.size < 7 && chosen.size < words.size) {
-                val word = words[cursor]
-                if (chosen.none { it.en == word.en }) {
-                    chosen.add(word)
-                }
-                cursor = (cursor + 1) % words.size
-            }
-
-            todayWords = chosen
-
-            prefs.edit()
-                .putString("date", today)
-                .putString(
-                    "today",
-                    JSONArray(chosen.map { words.indexOf(it) }).toString()
+            if (oldWrong.length() > 0) {
+                val nextKey = "lesson_${lesson + 1}_due"
+                val existing = JSONArray(
+                    prefs.getString(nextKey, "[]")
                 )
-                .putString("wrong", "[]")
-                .putInt("done", 0)
-                .apply()
 
-        } else {
-            val arr = JSONArray(prefs.getString("today", "[]"))
-            todayWords = (0 until arr.length()).mapNotNull {
-                arr.optInt(it, -1)
-                    .takeIf { id -> id in words.indices }
-                    ?.let { id -> words[id] }
+                val ids = mutableSetOf<Int>()
+
+                for (i in 0 until existing.length()) {
+                    ids.add(existing.optInt(i, -1))
+                }
+
+                for (i in 0 until oldWrong.length()) {
+                    val id = oldWrong.optInt(i, -1)
+                    if (id in words.indices) ids.add(id)
+                }
+
+                prefs.edit().putString(
+                    nextKey,
+                    JSONArray(ids.toList()).toString()
+                ).apply()
+            }
+        }
+    }
+
+    private fun loadLesson() {
+        val key = "lesson_${lesson}_words"
+
+        if (!prefs.contains(key)) {
+            createLesson(lesson)
+        }
+
+        val arr = JSONArray(prefs.getString(key, "[]"))
+
+        todayWords = (0 until arr.length()).mapNotNull {
+            val id = arr.optInt(it, -1)
+            if (id in words.indices) words[id] else null
+        }
+
+        index = prefs.getInt(
+            "lesson_${lesson}_done", 0
+        ).coerceIn(0, todayWords.size)
+
+        revealed = false
+    }
+
+    private fun createLesson(number: Int) {
+        val dueKey = "lesson_${number}_due"
+        val due = JSONArray(
+            prefs.getString(dueKey, "[]")
+        )
+
+        val chosenIds = mutableListOf<Int>()
+
+        // ابتدا واژه‌های اشتباه درس قبل
+        for (i in 0 until due.length()) {
+            val id = due.optInt(i, -1)
+            if (id in words.indices && id !in chosenIds) {
+                chosenIds.add(id)
             }
         }
 
-        index = prefs.getInt("done", 0)
-            .coerceIn(0, todayWords.size)
+        // سپس واژه‌های جدید
+        var cursor = (number * 7) % words.size
+
+        while (chosenIds.size < 7 && chosenIds.size < words.size) {
+            if (cursor !in chosenIds) {
+                chosenIds.add(cursor)
+            }
+            cursor = (cursor + 1) % words.size
+        }
+
+        prefs.edit()
+            .putString(
+                "lesson_${number}_words",
+                JSONArray(chosenIds).toString()
+            )
+            .putInt("lesson_${number}_done", 0)
+            .apply()
     }
 
     private fun showScreen() {
@@ -159,6 +230,50 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             max = 7
             progress = 0
         }
+
+        lessonNav = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            orientation = LinearLayout.HORIZONTAL
+        }
+
+        previousButton = MaterialButton(this).apply {
+            text = "درس قبلی"
+            isAllCaps = false
+            cornerRadius = dp(16)
+            setOnClickListener {
+                if (lesson > 0) {
+                    lesson--
+                    openLesson()
+                }
+            }
+        }
+
+        nextButton = MaterialButton(this).apply {
+            text = "درس بعدی"
+            isAllCaps = false
+            cornerRadius = dp(16)
+            backgroundTintList =
+                ColorStateList.valueOf(Color.rgb(103, 80, 164))
+            setTextColor(Color.WHITE)
+            setOnClickListener {
+                lesson++
+                openLesson()
+            }
+        }
+
+        lessonNav.addView(
+            previousButton,
+            LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                marginEnd = dp(6)
+            }
+        )
+
+        lessonNav.addView(
+            nextButton,
+            LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                marginStart = dp(6)
+            }
+        )
 
         categoryLabel = TextView(this).apply {
             textSize = 12f
@@ -252,7 +367,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         root.addView(
             progressBar,
             LinearLayout.LayoutParams(-1, dp(7)).apply {
-                bottomMargin = dp(24)
+                bottomMargin = dp(16)
+            }
+        )
+
+        root.addView(
+            lessonNav,
+            LinearLayout.LayoutParams(-1, dp(48)).apply {
+                bottomMargin = dp(18)
             }
         )
 
@@ -288,25 +410,35 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         renderCard()
     }
 
+    private fun openLesson() {
+        prefs.edit().putInt("current_lesson", lesson).apply()
+        loadLesson()
+        renderCard()
+    }
+
     private fun renderCard() {
         answerRow.removeAllViews()
+
         progressBar.progress = index.coerceAtMost(7)
 
+        previousButton.isEnabled = lesson > 0
+        progress.text = "درس ${lesson + 1}  |  واژه ${index.coerceAtMost(todayWords.size)} از ${todayWords.size}"
+
         if (index >= todayWords.size) {
-            progress.text = "درس امروز کامل شد"
             categoryLabel.visibility = View.GONE
-            cardText.text = "آفرین!\nهر ۷ واژه را مرور کردی."
+            cardText.text = "آفرین!\nاین درس را کامل کردی."
             reveal.visibility = View.GONE
             speakButton.visibility = View.GONE
             progressBar.progress = 7
 
             val restart = MaterialButton(this).apply {
-                text = "مرور دوباره واژه‌های امروز"
+                text = "مرور دوباره واژه‌های این درس"
                 isAllCaps = false
                 cornerRadius = dp(18)
                 setOnClickListener {
                     index = 0
                     revealed = false
+                    saveProgress()
                     renderCard()
                 }
             }
@@ -315,12 +447,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 restart,
                 LinearLayout.LayoutParams(-1, dp(52))
             )
+
             return
         }
 
         val w = todayWords[index]
 
-        progress.text = "واژه ${index + 1} از ${todayWords.size}"
         categoryLabel.visibility = View.VISIBLE
         categoryLabel.text = w.category
         cardText.text = w.en
@@ -380,16 +512,43 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun next(wrong: Boolean) {
+        if (index !in todayWords.indices) return
+
         if (wrong) {
-            val old = JSONArray(prefs.getString("wrong", "[]"))
-            old.put(words.indexOf(todayWords[index]))
-            prefs.edit().putString("wrong", old.toString()).apply()
+            val wordId = words.indexOf(todayWords[index])
+            val nextKey = "lesson_${lesson + 1}_due"
+
+            val old = JSONArray(
+                prefs.getString(nextKey, "[]")
+            )
+
+            val ids = mutableSetOf<Int>()
+
+            for (i in 0 until old.length()) {
+                ids.add(old.optInt(i, -1))
+            }
+
+            if (wordId in words.indices) {
+                ids.add(wordId)
+            }
+
+            prefs.edit().putString(
+                nextKey,
+                JSONArray(ids.toList()).toString()
+            ).apply()
         }
 
         index++
-        prefs.edit().putInt("done", index).apply()
+        saveProgress()
         revealed = false
         renderCard()
+    }
+
+    private fun saveProgress() {
+        prefs.edit()
+            .putInt("lesson_${lesson}_done", index)
+            .putInt("current_lesson", lesson)
+            .apply()
     }
 
     override fun onInit(status: Int) {
