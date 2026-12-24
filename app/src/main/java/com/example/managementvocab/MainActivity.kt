@@ -4,6 +4,8 @@ package com.example.managementvocab
 import android.app.Activity
 import android.app.AlertDialog
 import android.os.Bundle
+import android.os.Build
+import android.view.WindowInsets
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -252,7 +254,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(0, dp(8), 0, dp(4))
         }
 
-        // نوار پایین برنامه
         val bottomBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -490,17 +491,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         root.addView(answerRow, LinearLayout.LayoutParams(-1, -2))
 
-        // نوار پایین خارج از بخش اسکرولی قرار می‌گیرد.
+        // چیدمان صفحه و نوار پایین با رعایت فضای ناوبری اندروید
+        val scrollView = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            addView(root)
+        }
+
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(bgColor())
 
             addView(
-                ScrollView(this@MainActivity).apply {
-                    isFillViewport = true
-                    clipToPadding = false
-                    addView(root)
-                },
+                scrollView,
                 LinearLayout.LayoutParams(-1, 0, 1f)
             )
 
@@ -508,6 +511,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 bottomBar,
                 LinearLayout.LayoutParams(-1, dp(60))
             )
+        }
+
+        page.setOnApplyWindowInsetsListener { _, insets ->
+            val bottomInset = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+            } else {
+                insets.systemWindowInsetBottom
+            }
+
+            val params = bottomBar.layoutParams as LinearLayout.LayoutParams
+            params.bottomMargin = bottomInset
+            bottomBar.layoutParams = params
+
+            insets
         }
 
         setContentView(page)
@@ -685,7 +702,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }.filter { it >= 0 }.toSet()
     }
 
-    // فهرست واژه‌هایی که کاربر یاد گرفته است.
     private fun showLearnedWordsDialog() {
         val learnedIds = readIntSet("mastered_ids")
             .filter { it in words.indices }
