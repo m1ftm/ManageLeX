@@ -2,6 +2,7 @@
 package com.example.managementvocab
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
 import android.graphics.Color
 import android.graphics.Typeface
@@ -37,6 +38,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var index = 0
     private var revealed = false
 
+    private var darkMode = false
+    private var dailyGoal = 7
+
     private lateinit var root: LinearLayout
     private lateinit var cardText: TextView
     private lateinit var speakButton: MaterialButton
@@ -49,8 +53,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var previousButton: MaterialButton
     private lateinit var nextButton: MaterialButton
 
+    private val purple = Color.rgb(103, 80, 164)
+
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
+
+    private fun bgColor(): Int =
+        if (darkMode) Color.rgb(25, 24, 30) else Color.rgb(248, 247, 255)
+
+    private fun cardColor(): Int =
+        if (darkMode) Color.rgb(42, 40, 49) else Color.WHITE
+
+    private fun textColor(): Int =
+        if (darkMode) Color.rgb(245, 240, 250) else Color.rgb(29, 27, 32)
+
+    private fun secondaryColor(): Int =
+        if (darkMode) Color.rgb(195, 188, 207) else Color.rgb(73, 69, 79)
 
     private fun todayLesson(): Int {
         return ChronoUnit.DAYS.between(
@@ -64,10 +82,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         textToSpeech = TextToSpeech(this, this)
 
+        darkMode = prefs.getBoolean("dark_mode", false)
+        dailyGoal = prefs.getInt("daily_goal", 7).coerceIn(5, 15)
+
         val savedLesson = prefs.getInt("current_lesson", 0)
         lesson = maxOf(savedLesson, todayLesson())
 
-        // سازگاری با اطلاعات نسخه قبلی برنامه
         migrateOldData()
 
         prefs.edit().putInt("current_lesson", lesson).apply()
@@ -79,34 +99,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun migrateOldData() {
         val today = LocalDate.now().toString()
         val oldDate = prefs.getString("date", "") ?: ""
-
         val currentKey = "lesson_${lesson}_words"
 
         if (!prefs.contains(currentKey) && oldDate == today) {
-            val oldWords = JSONArray(
-                prefs.getString("today", "[]")
-            )
+            val oldWords = JSONArray(prefs.getString("today", "[]"))
 
             if (oldWords.length() > 0) {
-                prefs.edit().putString(
-                    currentKey,
-                    oldWords.toString()
-                ).putInt(
-                    "lesson_${lesson}_done",
-                    prefs.getInt("done", 0)
-                ).apply()
+                prefs.edit()
+                    .putString(currentKey, oldWords.toString())
+                    .putInt("lesson_${lesson}_done", prefs.getInt("done", 0))
+                    .apply()
             }
 
-            val oldWrong = JSONArray(
-                prefs.getString("wrong", "[]")
-            )
+            val oldWrong = JSONArray(prefs.getString("wrong", "[]"))
 
             if (oldWrong.length() > 0) {
                 val nextKey = "lesson_${lesson + 1}_due"
-                val existing = JSONArray(
-                    prefs.getString(nextKey, "[]")
-                )
-
+                val existing = JSONArray(prefs.getString(nextKey, "[]"))
                 val ids = mutableSetOf<Int>()
 
                 for (i in 0 until existing.length()) {
@@ -119,8 +128,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
 
                 prefs.edit().putString(
-                    nextKey,
-                    JSONArray(ids.toList()).toString()
+                    nextKey, JSONArray(ids.toList()).toString()
                 ).apply()
             }
         }
@@ -131,6 +139,31 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         if (!prefs.contains(key)) {
             createLesson(lesson)
+        }
+
+        // اگر درس بعدی قبلاً ساخته شده باشد، واژه‌های اشتباه جدید
+        // نیز به انتهای همان درس اضافه می‌شوند.
+        val dueKey = "lesson_${lesson}_due"
+        val due = JSONArray(prefs.getString(dueKey, "[]"))
+
+        if (due.length() > 0) {
+            val existing = JSONArray(prefs.getString(key, "[]"))
+            val ids = mutableListOf<Int>()
+
+            for (i in 0 until existing.length()) {
+                val id = existing.optInt(i, -1)
+                if (id in words.indices && id !in ids) ids.add(id)
+            }
+
+            for (i in 0 until due.length()) {
+                val id = due.optInt(i, -1)
+                if (id in words.indices && id !in ids) ids.add(id)
+            }
+
+            prefs.edit()
+                .putString(key, JSONArray(ids).toString())
+                .remove(dueKey)
+                .apply()
         }
 
         val arr = JSONArray(prefs.getString(key, "[]"))
@@ -149,13 +182,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private fun createLesson(number: Int) {
         val dueKey = "lesson_${number}_due"
-        val due = JSONArray(
-            prefs.getString(dueKey, "[]")
-        )
-
+        val due = JSONArray(prefs.getString(dueKey, "[]"))
         val chosenIds = mutableListOf<Int>()
 
-        // ابتدا واژه‌های اشتباه درس قبل
         for (i in 0 until due.length()) {
             val id = due.optInt(i, -1)
             if (id in words.indices && id !in chosenIds) {
@@ -163,14 +192,23 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
 
-        // سپس واژه‌های جدید
-        var cursor = (number * 7) % words.size
+        // تعداد واژه‌های جدید مستقل از واژه‌های تکراری است.
+        var cursor = prefs.getInt(
+            "next_word_cursor", (number * 7) % words.size
+        )
 
-        while (chosenIds.size < 7 && chosenIds.size < words.size) {
-            if (cursor !in chosenIds) {
-                chosenIds.add(cursor)
+        var added = 0
+        while (added < dailyGoal && added < words.size) {
+            val id = cursor % words.size
+
+            if (id !in chosenIds) {
+                chosenIds.add(id)
+                added++
             }
+
             cursor = (cursor + 1) % words.size
+
+            if (chosenIds.size >= words.size) break
         }
 
         prefs.edit()
@@ -179,29 +217,31 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 JSONArray(chosenIds).toString()
             )
             .putInt("lesson_${number}_done", 0)
+            .putInt("next_word_cursor", cursor)
             .apply()
     }
 
     private fun showScreen() {
-        window.statusBarColor = Color.rgb(248, 247, 255)
-        window.navigationBarColor = Color.rgb(248, 247, 255)
+        window.statusBarColor = bgColor()
+        window.navigationBarColor = bgColor()
 
         window.decorView.systemUiVisibility =
-            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
-            View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            if (darkMode) 0 else
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+                View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
 
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(22), dp(28), dp(22), dp(24))
-            setBackgroundColor(Color.rgb(248, 247, 255))
+            setPadding(dp(22), dp(22), dp(22), dp(24))
+            setBackgroundColor(bgColor())
         }
 
         val header = TextView(this).apply {
             text = "ManageLeX"
             textSize = 14f
             letterSpacing = 0.08f
-            setTextColor(Color.rgb(103, 80, 164))
+            setTextColor(if (darkMode) Color.rgb(190, 170, 255) else purple)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
         }
@@ -209,25 +249,58 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val title = TextView(this).apply {
             text = "واژگان تخصصی مدیریت"
             textSize = 25f
-            setTextColor(Color.rgb(29, 27, 32))
+            setTextColor(textColor())
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, dp(4))
         }
 
+        val topButtons = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            orientation = LinearLayout.HORIZONTAL
+        }
+
+        val statsButton = MaterialButton(this).apply {
+            text = "آمار و تقویم"
+            isAllCaps = false
+            cornerRadius = dp(14)
+            setOnClickListener { showStatsDialog() }
+        }
+
+        val settingsButton = MaterialButton(this).apply {
+            text = "تنظیمات"
+            isAllCaps = false
+            cornerRadius = dp(14)
+            setOnClickListener { showSettingsDialog() }
+        }
+
+        topButtons.addView(
+            statsButton,
+            LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                marginEnd = dp(5)
+            }
+        )
+
+        topButtons.addView(
+            settingsButton,
+            LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                marginStart = dp(5)
+            }
+        )
+
         progress = TextView(this).apply {
             textSize = 14f
-            setTextColor(Color.rgb(73, 69, 79))
+            setTextColor(secondaryColor())
             gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(12))
+            setPadding(0, dp(12), 0, dp(12))
         }
 
         progressBar = LinearProgressIndicator(this).apply {
             trackThickness = dp(7)
             trackCornerRadius = dp(8)
-            setIndicatorColor(Color.rgb(103, 80, 164))
-            trackColor = Color.rgb(230, 224, 240)
-            max = 7
+            setIndicatorColor(if (darkMode) Color.rgb(190, 170, 255) else purple)
+            trackColor = if (darkMode) Color.rgb(75, 68, 88) else Color.rgb(230, 224, 240)
+            max = todayWords.size.coerceAtLeast(1)
             progress = 0
         }
 
@@ -252,8 +325,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "درس بعدی"
             isAllCaps = false
             cornerRadius = dp(16)
-            backgroundTintList =
-                ColorStateList.valueOf(Color.rgb(103, 80, 164))
+            backgroundTintList = ColorStateList.valueOf(purple)
             setTextColor(Color.WHITE)
             setOnClickListener {
                 lesson++
@@ -277,19 +349,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         categoryLabel = TextView(this).apply {
             textSize = 12f
-            setTextColor(Color.rgb(73, 69, 79))
+            setTextColor(secondaryColor())
             gravity = Gravity.CENTER
             setPadding(dp(14), dp(7), dp(14), dp(7))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(30).toFloat()
-                setColor(Color.rgb(240, 235, 248))
+                setColor(if (darkMode) Color.rgb(65, 57, 78) else Color.rgb(240, 235, 248))
             }
         }
 
         cardText = TextView(this).apply {
             textSize = 30f
-            setTextColor(Color.rgb(29, 27, 32))
+            setTextColor(textColor())
             gravity = Gravity.CENTER
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setPadding(dp(16), dp(20), dp(16), dp(20))
@@ -316,8 +388,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             radius = dp(28).toFloat()
             cardElevation = dp(2).toFloat()
             strokeWidth = dp(1)
-            strokeColor = Color.rgb(232, 226, 240)
-            setCardBackgroundColor(Color.WHITE)
+            strokeColor = if (darkMode) Color.rgb(75, 68, 88) else Color.rgb(232, 226, 240)
+            setCardBackgroundColor(cardColor())
             isClickable = false
             addView(cardContent)
         }
@@ -327,19 +399,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             isAllCaps = false
             textSize = 14f
             cornerRadius = dp(18)
-            setTextColor(Color.rgb(73, 69, 79))
-            backgroundTintList = ColorStateList.valueOf(Color.WHITE)
+            setTextColor(secondaryColor())
+            backgroundTintList = ColorStateList.valueOf(cardColor())
             strokeWidth = dp(1)
-            strokeColor = ColorStateList.valueOf(Color.rgb(202, 196, 208))
+            strokeColor = ColorStateList.valueOf(
+                if (darkMode) Color.rgb(100, 90, 115) else Color.rgb(202, 196, 208)
+            )
             isEnabled = ttsReady
 
             setOnClickListener {
                 todayWords.getOrNull(index)?.let {
                     textToSpeech?.speak(
-                        it.en,
-                        TextToSpeech.QUEUE_FLUSH,
-                        null,
-                        "managelex_word"
+                        it.en, TextToSpeech.QUEUE_FLUSH, null, "managelex_word"
                     )
                 }
             }
@@ -350,8 +421,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             isAllCaps = false
             textSize = 15f
             cornerRadius = dp(18)
-            backgroundTintList =
-                ColorStateList.valueOf(Color.rgb(103, 80, 164))
+            backgroundTintList = ColorStateList.valueOf(purple)
             setTextColor(Color.WHITE)
         }
 
@@ -362,6 +432,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         root.addView(header, LinearLayout.LayoutParams(-1, -2))
         root.addView(title, LinearLayout.LayoutParams(-1, -2))
+        root.addView(topButtons, LinearLayout.LayoutParams(-1, dp(44)))
         root.addView(progress, LinearLayout.LayoutParams(-1, -2))
 
         root.addView(
@@ -413,23 +484,25 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun openLesson() {
         prefs.edit().putInt("current_lesson", lesson).apply()
         loadLesson()
-        renderCard()
+        showScreen()
     }
 
     private fun renderCard() {
         answerRow.removeAllViews()
 
-        progressBar.progress = index.coerceAtMost(7)
+        progressBar.max = todayWords.size.coerceAtLeast(1)
+        progressBar.progress = index.coerceAtMost(todayWords.size)
 
         previousButton.isEnabled = lesson > 0
-        progress.text = "درس ${lesson + 1}  |  واژه ${index.coerceAtMost(todayWords.size)} از ${todayWords.size}"
+        progress.text =
+            "درس ${lesson + 1}  |  واژه ${index.coerceAtMost(todayWords.size)} از ${todayWords.size}"
 
         if (index >= todayWords.size) {
             categoryLabel.visibility = View.GONE
             cardText.text = "آفرین!\nاین درس را کامل کردی."
             reveal.visibility = View.GONE
             speakButton.visibility = View.GONE
-            progressBar.progress = 7
+            progressBar.progress = todayWords.size
 
             val restart = MaterialButton(this).apply {
                 text = "مرور دوباره واژه‌های این درس"
@@ -443,11 +516,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             }
 
-            answerRow.addView(
-                restart,
-                LinearLayout.LayoutParams(-1, dp(52))
-            )
-
+            answerRow.addView(restart, LinearLayout.LayoutParams(-1, dp(52)))
             return
         }
 
@@ -477,8 +546,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "بلدم  ✓"
             isAllCaps = false
             cornerRadius = dp(18)
-            backgroundTintList =
-                ColorStateList.valueOf(Color.rgb(56, 112, 91))
+            backgroundTintList = ColorStateList.valueOf(Color.rgb(56, 112, 91))
             setTextColor(Color.WHITE)
             setOnClickListener { next(false) }
         }
@@ -487,12 +555,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "اشتباه کردم"
             isAllCaps = false
             cornerRadius = dp(18)
-            backgroundTintList =
-                ColorStateList.valueOf(Color.rgb(245, 239, 247))
-            setTextColor(Color.rgb(73, 69, 79))
+            backgroundTintList = ColorStateList.valueOf(
+                if (darkMode) Color.rgb(65, 57, 78) else Color.rgb(245, 239, 247)
+            )
+            setTextColor(textColor())
             strokeWidth = dp(1)
-            strokeColor =
-                ColorStateList.valueOf(Color.rgb(202, 196, 208))
+            strokeColor = ColorStateList.valueOf(
+                if (darkMode) Color.rgb(100, 90, 115) else Color.rgb(202, 196, 208)
+            )
             setOnClickListener { next(true) }
         }
 
@@ -514,29 +584,49 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun next(wrong: Boolean) {
         if (index !in todayWords.indices) return
 
-        if (wrong) {
-            val wordId = words.indexOf(todayWords[index])
-            val nextKey = "lesson_${lesson + 1}_due"
+        val currentWord = todayWords[index]
+        val wordId = words.indexOf(currentWord)
 
-            val old = JSONArray(
-                prefs.getString(nextKey, "[]")
+        val today = LocalDate.now().toString()
+        val studiedDays = readStringSet("study_days").toMutableSet()
+        studiedDays.add(today)
+
+        val editor = prefs.edit()
+            .putStringSet("study_days", studiedDays)
+
+        if (wrong) {
+            editor.putInt(
+                "answers_wrong",
+                prefs.getInt("answers_wrong", 0) + 1
             )
 
+            val nextKey = "lesson_${lesson + 1}_due"
+            val old = JSONArray(prefs.getString(nextKey, "[]"))
             val ids = mutableSetOf<Int>()
 
             for (i in 0 until old.length()) {
                 ids.add(old.optInt(i, -1))
             }
 
-            if (wordId in words.indices) {
-                ids.add(wordId)
-            }
+            if (wordId in words.indices) ids.add(wordId)
 
-            prefs.edit().putString(
-                nextKey,
-                JSONArray(ids.toList()).toString()
-            ).apply()
+            editor.putString(nextKey, JSONArray(ids.toList()).toString())
+        } else {
+            editor.putInt(
+                "answers_correct",
+                prefs.getInt("answers_correct", 0) + 1
+            )
+
+            val mastered = readIntSet("mastered_ids").toMutableSet()
+            if (wordId in words.indices) mastered.add(wordId)
+
+            editor.putString(
+                "mastered_ids",
+                JSONArray(mastered.toList()).toString()
+            )
         }
+
+        editor.apply()
 
         index++
         saveProgress()
@@ -549,6 +639,140 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .putInt("lesson_${lesson}_done", index)
             .putInt("current_lesson", lesson)
             .apply()
+    }
+
+    private fun readStringSet(key: String): Set<String> {
+        return prefs.getStringSet(key, emptySet())?.toSet() ?: emptySet()
+    }
+
+    private fun readIntSet(key: String): Set<Int> {
+        val arr = JSONArray(prefs.getString(key, "[]"))
+        return (0 until arr.length()).map {
+            arr.optInt(it, -1)
+        }.filter { it >= 0 }.toSet()
+    }
+
+    private fun showSettingsDialog() {
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(12), dp(22), dp(8))
+        }
+
+        val goalLabel = TextView(this).apply {
+            text = "تعداد واژه‌های جدید در هر درس"
+            textSize = 16f
+            setTextColor(textColor())
+        }
+
+        val choices = listOf("5", "7", "10", "15")
+        val goalSpinner = Spinner(this)
+        goalSpinner.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            choices
+        )
+        goalSpinner.setSelection(choices.indexOf(dailyGoal.toString()).coerceAtLeast(0))
+
+        val darkSwitch = Switch(this).apply {
+            text = "حالت تاریک"
+            textSize = 16f
+            setTextColor(textColor())
+            isChecked = darkMode
+            setPadding(0, dp(18), 0, dp(8))
+        }
+
+        layout.addView(goalLabel)
+        layout.addView(goalSpinner)
+        layout.addView(darkSwitch)
+
+        AlertDialog.Builder(this)
+            .setTitle("تنظیمات ManageLeX")
+            .setView(layout)
+            .setNegativeButton("انصراف", null)
+            .setPositiveButton("ذخیره") { _, _ ->
+                val newGoal = choices[goalSpinner.selectedItemPosition].toInt()
+                val newDark = darkSwitch.isChecked
+
+                prefs.edit()
+                    .putInt("daily_goal", newGoal)
+                    .putBoolean("dark_mode", newDark)
+                    .apply()
+
+                dailyGoal = newGoal
+                darkMode = newDark
+                showScreen()
+            }
+            .show()
+    }
+
+    private fun showStatsDialog() {
+        val correct = prefs.getInt("answers_correct", 0)
+        val wrong = prefs.getInt("answers_wrong", 0)
+        val total = correct + wrong
+        val mastered = readIntSet("mastered_ids").size
+        val days = readStringSet("study_days").sorted()
+
+        val accuracy = if (total == 0) 0 else correct * 100 / total
+
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(8))
+        }
+
+        val summary = TextView(this).apply {
+            text = "واژه‌های یادگرفته‌شده: $mastered از ${words.size}\n" +
+                "پاسخ‌های درست: $correct\n" +
+                "پاسخ‌های اشتباه: $wrong\n" +
+                "درصد پاسخ درست: $accuracy٪\n" +
+                "روزهای مطالعه: ${days.size}"
+            textSize = 16f
+            setTextColor(textColor())
+            setLineSpacing(dp(5).toFloat(), 1f)
+        }
+
+        val calendarTitle = TextView(this).apply {
+            text = "\nتقویم مطالعه\nروزهای مطالعه‌شده با رنگ مشخص شده‌اند."
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(textColor())
+            setPadding(0, dp(12), 0, dp(4))
+        }
+
+        val calendar = CalendarView(this).apply {
+            setDate(System.currentTimeMillis(), false, false)
+            setOnDateChangeListener { _, year, month, day ->
+                val selected = LocalDate.of(year, month + 1, day).toString()
+                val message = if (selected in days) {
+                    "در تاریخ $selected مطالعه داشتی."
+                } else {
+                    "در تاریخ $selected مطالعه‌ای ثبت نشده است."
+                }
+
+                Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        val daysText = TextView(this).apply {
+            text = if (days.isEmpty()) {
+                "هنوز روزی برای مطالعه ثبت نشده است."
+            } else {
+                "تاریخ‌های مطالعه:\n" + days.joinToString("\n")
+            }
+            textSize = 13f
+            setTextColor(secondaryColor())
+            setPadding(0, dp(8), 0, dp(4))
+        }
+
+        layout.addView(summary)
+        layout.addView(calendarTitle)
+        layout.addView(calendar, LinearLayout.LayoutParams(-1, dp(300)))
+        layout.addView(daysText)
+
+        AlertDialog.Builder(this)
+            .setTitle("آمار یادگیری")
+            .setView(ScrollView(this).apply { addView(layout) })
+            .setPositiveButton("بستن", null)
+            .show()
     }
 
     override fun onInit(status: Int) {
