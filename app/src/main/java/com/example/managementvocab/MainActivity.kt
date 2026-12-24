@@ -1,4 +1,3 @@
-
 package com.example.managementvocab
 
 import android.app.Activity
@@ -11,6 +10,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.*
 import android.content.Context
 import android.content.res.ColorStateList
@@ -56,6 +56,36 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var nextButton: MaterialButton
 
     private val purple = Color.rgb(103, 80, 164)
+
+    // فونت فارسی B Mitra
+    private val persianTypeface by lazy {
+        resources.getFont(R.font.b_mitra)
+    }
+
+    // اعمال فونت فارسی روی متن‌های فارسی
+    private fun applyPersianFont(view: View) {
+        if (view is TextView) {
+            val hasPersian = view.text.any {
+                it in '\u0600'..'\u06FF' ||
+                    it in '\uFB50'..'\uFDFF' ||
+                    it in '\uFE70'..'\uFEFF'
+            }
+
+            if (hasPersian) {
+                val style = if (
+                    ((view.typeface?.style ?: Typeface.NORMAL) and Typeface.BOLD) != 0
+                ) Typeface.BOLD else Typeface.NORMAL
+
+                view.typeface = Typeface.create(persianTypeface, style)
+            }
+        }
+
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                applyPersianFont(view.getChildAt(i))
+            }
+        }
+    }
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
@@ -529,6 +559,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         setContentView(page)
         renderCard()
+        applyPersianFont(page)
     }
 
     private fun openLesson() {
@@ -567,6 +598,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
 
             answerRow.addView(restart, LinearLayout.LayoutParams(-1, dp(52)))
+            applyPersianFont(root)
             return
         }
 
@@ -584,9 +616,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             revealed = true
             reveal.text = "${w.fa}\n\nبلدی؟ پاسخ را انتخاب کن."
             showAnswers()
+            applyPersianFont(root)
         }
 
         if (revealed) showAnswers()
+
+        applyPersianFont(root)
     }
 
     private fun showAnswers() {
@@ -777,6 +812,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             LinearLayout.LayoutParams(-1, dp(360))
         )
 
+        applyPersianFont(layout)
+
         AlertDialog.Builder(this)
             .setTitle("واژه‌های یادگرفته‌شده")
             .setView(layout)
@@ -820,6 +857,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         layout.addView(goalLabel)
         layout.addView(goalSpinner)
         layout.addView(darkSwitch)
+
+        applyPersianFont(layout)
 
         AlertDialog.Builder(this)
             .setTitle("تنظیمات ManageLeX")
@@ -917,6 +956,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             LinearLayout.LayoutParams(-1, dp(300))
         )
         layout.addView(daysText)
+
+        applyPersianFont(layout)
 
         AlertDialog.Builder(this)
             .setTitle("آمار یادگیری")
