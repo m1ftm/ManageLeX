@@ -701,7 +701,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val search = EditText(this).apply {
             hint = "جست‌وجوی کلمه، معنی یا دسته‌بندی"
             textSize = 15f
-            singleLine = true
+            maxLines = 1
         }
 
         val countLabel = TextView(this).apply {
