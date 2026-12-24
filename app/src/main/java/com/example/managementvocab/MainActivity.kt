@@ -141,8 +141,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             createLesson(lesson)
         }
 
-        // اگر درس بعدی قبلاً ساخته شده باشد، واژه‌های اشتباه جدید
-        // نیز به انتهای همان درس اضافه می‌شوند.
         val dueKey = "lesson_${lesson}_due"
         val due = JSONArray(prefs.getString(dueKey, "[]"))
 
@@ -192,7 +190,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
         }
 
-        // تعداد واژه‌های جدید مستقل از واژه‌های تکراری است.
         var cursor = prefs.getInt(
             "next_word_cursor", (number * 7) % words.size
         )
@@ -255,36 +252,58 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(0, dp(8), 0, dp(4))
         }
 
-        val topButtons = LinearLayout(this).apply {
-            gravity = Gravity.CENTER
+        // نوار پایین برنامه
+        val bottomBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            setBackgroundColor(cardColor())
+        }
+
+        val learnedButton = MaterialButton(this).apply {
+            text = "واژه‌های من"
+            isAllCaps = false
+            textSize = 12f
+            cornerRadius = dp(14)
+            setOnClickListener { showLearnedWordsDialog() }
         }
 
         val statsButton = MaterialButton(this).apply {
-            text = "آمار و تقویم"
+            text = "تقویم یادگیری"
             isAllCaps = false
+            textSize = 12f
             cornerRadius = dp(14)
             setOnClickListener { showStatsDialog() }
         }
 
         val settingsButton = MaterialButton(this).apply {
-            text = "تنظیمات"
+            text = "⚙"
+            contentDescription = "تنظیمات"
             isAllCaps = false
+            textSize = 23f
             cornerRadius = dp(14)
             setOnClickListener { showSettingsDialog() }
         }
 
-        topButtons.addView(
-            statsButton,
-            LinearLayout.LayoutParams(0, dp(44), 1f).apply {
-                marginEnd = dp(5)
+        bottomBar.addView(
+            learnedButton,
+            LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                marginEnd = dp(4)
             }
         )
 
-        topButtons.addView(
+        bottomBar.addView(
+            statsButton,
+            LinearLayout.LayoutParams(0, dp(48), 1.25f).apply {
+                marginStart = dp(4)
+                marginEnd = dp(4)
+            }
+        )
+
+        bottomBar.addView(
             settingsButton,
-            LinearLayout.LayoutParams(0, dp(44), 1f).apply {
-                marginStart = dp(5)
+            LinearLayout.LayoutParams(dp(58), dp(48)).apply {
+                marginStart = dp(4)
             }
         )
 
@@ -432,7 +451,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         root.addView(header, LinearLayout.LayoutParams(-1, -2))
         root.addView(title, LinearLayout.LayoutParams(-1, -2))
-        root.addView(topButtons, LinearLayout.LayoutParams(-1, dp(44)))
         root.addView(progress, LinearLayout.LayoutParams(-1, -2))
 
         root.addView(
@@ -472,12 +490,27 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         root.addView(answerRow, LinearLayout.LayoutParams(-1, -2))
 
-        setContentView(ScrollView(this).apply {
-            isFillViewport = true
-            clipToPadding = false
-            addView(root)
-        })
+        // نوار پایین خارج از بخش اسکرولی قرار می‌گیرد.
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(bgColor())
 
+            addView(
+                ScrollView(this@MainActivity).apply {
+                    isFillViewport = true
+                    clipToPadding = false
+                    addView(root)
+                },
+                LinearLayout.LayoutParams(-1, 0, 1f)
+            )
+
+            addView(
+                bottomBar,
+                LinearLayout.LayoutParams(-1, dp(60))
+            )
+        }
+
+        setContentView(page)
         renderCard()
     }
 
@@ -652,6 +685,89 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }.filter { it >= 0 }.toSet()
     }
 
+    // فهرست واژه‌هایی که کاربر یاد گرفته است.
+    private fun showLearnedWordsDialog() {
+        val learnedIds = readIntSet("mastered_ids")
+            .filter { it in words.indices }
+            .sorted()
+
+        val learnedWords = learnedIds.map { words[it] }
+
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+
+        val search = EditText(this).apply {
+            hint = "جست‌وجوی کلمه، معنی یا دسته‌بندی"
+            textSize = 15f
+            singleLine = true
+        }
+
+        val countLabel = TextView(this).apply {
+            text = "تعداد واژه‌های یادگرفته‌شده: ${learnedWords.size}"
+            textSize = 14f
+            setTextColor(textColor())
+            setPadding(0, dp(8), 0, dp(8))
+        }
+
+        val listView = ListView(this)
+        val adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_list_item_1,
+            learnedWords.map {
+                "${it.en}\n${it.fa}\n${it.category}"
+            }.toMutableList()
+        )
+
+        listView.adapter = adapter
+
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(
+                s: CharSequence?, start: Int, count: Int, after: Int
+            ) {}
+
+            override fun onTextChanged(
+                s: CharSequence?, start: Int, before: Int, count: Int
+            ) {
+                val query = s.toString().trim().lowercase()
+
+                val filtered = learnedWords.filter {
+                    it.en.lowercase().contains(query) ||
+                        it.fa.contains(query) ||
+                        it.category.contains(query)
+                }
+
+                adapter.clear()
+                adapter.addAll(filtered.map {
+                    "${it.en}\n${it.fa}\n${it.category}"
+                })
+
+                countLabel.text =
+                    "نمایش ${filtered.size} از ${learnedWords.size} واژه"
+            }
+
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+
+        if (learnedWords.isEmpty()) {
+            countLabel.text = "هنوز واژه‌ای را با گزینه «بلدم» ثبت نکرده‌ای."
+        }
+
+        layout.addView(search)
+        layout.addView(countLabel)
+        layout.addView(
+            listView,
+            LinearLayout.LayoutParams(-1, dp(360))
+        )
+
+        AlertDialog.Builder(this)
+            .setTitle("واژه‌های یادگرفته‌شده")
+            .setView(layout)
+            .setPositiveButton("بستن", null)
+            .show()
+    }
+
     private fun showSettingsDialog() {
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -666,12 +782,16 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         val choices = listOf("5", "7", "10", "15")
         val goalSpinner = Spinner(this)
+
         goalSpinner.adapter = ArrayAdapter(
             this,
             android.R.layout.simple_spinner_dropdown_item,
             choices
         )
-        goalSpinner.setSelection(choices.indexOf(dailyGoal.toString()).coerceAtLeast(0))
+
+        goalSpinner.setSelection(
+            choices.indexOf(dailyGoal.toString()).coerceAtLeast(0)
+        )
 
         val darkSwitch = Switch(this).apply {
             text = "حالت تاریک"
@@ -690,7 +810,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             .setView(layout)
             .setNegativeButton("انصراف", null)
             .setPositiveButton("ذخیره") { _, _ ->
-                val newGoal = choices[goalSpinner.selectedItemPosition].toInt()
+                val newGoal =
+                    choices[goalSpinner.selectedItemPosition].toInt()
+
                 val newDark = darkSwitch.isChecked
 
                 prefs.edit()
@@ -725,6 +847,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 "پاسخ‌های اشتباه: $wrong\n" +
                 "درصد پاسخ درست: $accuracy٪\n" +
                 "روزهای مطالعه: ${days.size}"
+
             textSize = 16f
             setTextColor(textColor())
             setLineSpacing(dp(5).toFloat(), 1f)
@@ -740,15 +863,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         val calendar = CalendarView(this).apply {
             setDate(System.currentTimeMillis(), false, false)
+
             setOnDateChangeListener { _, year, month, day ->
-                val selected = LocalDate.of(year, month + 1, day).toString()
+                val selected =
+                    LocalDate.of(year, month + 1, day).toString()
+
                 val message = if (selected in days) {
                     "در تاریخ $selected مطالعه داشتی."
                 } else {
                     "در تاریخ $selected مطالعه‌ای ثبت نشده است."
                 }
 
-                Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this@MainActivity,
+                    message,
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
 
@@ -758,6 +888,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             } else {
                 "تاریخ‌های مطالعه:\n" + days.joinToString("\n")
             }
+
             textSize = 13f
             setTextColor(secondaryColor())
             setPadding(0, dp(8), 0, dp(4))
@@ -765,12 +896,17 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         layout.addView(summary)
         layout.addView(calendarTitle)
-        layout.addView(calendar, LinearLayout.LayoutParams(-1, dp(300)))
+        layout.addView(
+            calendar,
+            LinearLayout.LayoutParams(-1, dp(300))
+        )
         layout.addView(daysText)
 
         AlertDialog.Builder(this)
             .setTitle("آمار یادگیری")
-            .setView(ScrollView(this).apply { addView(layout) })
+            .setView(ScrollView(this).apply {
+                addView(layout)
+            })
             .setPositiveButton("بستن", null)
             .show()
     }
@@ -778,6 +914,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             val result = textToSpeech?.setLanguage(Locale.US)
+
             ttsReady = result != TextToSpeech.LANG_MISSING_DATA &&
                 result != TextToSpeech.LANG_NOT_SUPPORTED
         }
