@@ -324,23 +324,22 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener { showStatsDialog() }
         }
 
-        // دکمه تنظیمات با آیکون تصویری، بدون بریده‌شدن
-        val settingsButton = ImageButton(this).apply {
+        // دکمه تنظیمات با آیکون چرخ‌دنده
+        val settingsButton = TextView(this).apply {
             contentDescription = "تنظیمات"
-            scaleType = ImageView.ScaleType.CENTER_INSIDE
-            setPadding(dp(10), dp(10), dp(10), dp(10))
+            text = "⚙"
+            textSize = 28f
+            gravity = Gravity.CENTER
+            setTextColor(
+                if (darkMode) Color.rgb(220, 210, 240) else purple
+            )
+            setPadding(dp(6), dp(4), dp(6), dp(4))
 
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(14).toFloat()
                 setColor(cardColor())
             }
-
-            setImageResource(android.R.drawable.ic_menu_preferences)
-
-            imageTintList = ColorStateList.valueOf(
-                if (darkMode) Color.rgb(220, 210, 240) else purple
-            )
 
             setOnClickListener {
                 showSettingsDialog()
