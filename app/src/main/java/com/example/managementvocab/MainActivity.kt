@@ -40,7 +40,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var todayWords = listOf<Word>()
     private var index = 0
     private var revealed = false
-
     private var darkMode = false
     private var dailyGoal = 7
 
@@ -61,6 +60,53 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private val persianTypeface by lazy {
         resources.getFont(R.font.b_mitra)
     }
+
+    // رنگ‌های شیشه‌ای
+    private fun glassFill(): Int =
+        if (darkMode) Color.argb(125, 58, 53, 72)
+        else Color.argb(185, 255, 255, 255)
+
+    private fun glassStroke(): Int =
+        if (darkMode) Color.argb(115, 190, 175, 225)
+        else Color.argb(190, 255, 255, 255)
+
+    private fun glassDrawable(
+        radius: Int,
+        fill: Int = glassFill(),
+        stroke: Int = glassStroke()
+    ): GradientDrawable {
+        return GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                if (darkMode) Color.argb(165, 100, 85, 125)
+                else Color.argb(220, 255, 255, 255),
+                fill,
+                if (darkMode) Color.argb(100, 65, 58, 82)
+                else Color.argb(155, 237, 230, 250)
+            )
+        ).apply {
+            cornerRadius = dp(radius).toFloat()
+            setStroke(dp(1), stroke)
+        }
+    }
+
+    private fun pageBackground(): GradientDrawable =
+        GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            if (darkMode) {
+                intArrayOf(
+                    Color.rgb(24, 22, 31),
+                    Color.rgb(42, 34, 57),
+                    Color.rgb(25, 25, 34)
+                )
+            } else {
+                intArrayOf(
+                    Color.rgb(238, 232, 250),
+                    Color.rgb(250, 248, 255),
+                    Color.rgb(226, 237, 250)
+                )
+            }
+        )
 
     private fun applyPersianFont(view: View) {
         if (view is TextView) {
@@ -138,7 +184,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         lesson = maxOf(savedLesson, todayLesson())
 
         migrateOldData()
-
         prefs.edit().putInt("current_lesson", lesson).apply()
 
         loadLesson()
@@ -186,9 +231,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun loadLesson() {
         val key = "lesson_${lesson}_words"
 
-        if (!prefs.contains(key)) {
-            createLesson(lesson)
-        }
+        if (!prefs.contains(key)) createLesson(lesson)
 
         val dueKey = "lesson_${lesson}_due"
         val due = JSONArray(prefs.getString(dueKey, "[]"))
@@ -234,9 +277,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         for (i in 0 until due.length()) {
             val id = due.optInt(i, -1)
-            if (id in words.indices && id !in chosenIds) {
-                chosenIds.add(id)
-            }
+            if (id in words.indices && id !in chosenIds) chosenIds.add(id)
         }
 
         var cursor = prefs.getInt(
@@ -253,15 +294,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
 
             cursor = (cursor + 1) % words.size
-
             if (chosenIds.size >= words.size) break
         }
 
         prefs.edit()
-            .putString(
-                "lesson_${number}_words",
-                JSONArray(chosenIds).toString()
-            )
+            .putString("lesson_${number}_words", JSONArray(chosenIds).toString())
             .putInt("lesson_${number}_done", 0)
             .putInt("next_word_cursor", cursor)
             .apply()
@@ -280,14 +317,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(22), dp(22), dp(22), dp(24))
-            setBackgroundColor(bgColor())
+            background = pageBackground()
         }
 
         val header = TextView(this).apply {
             text = "ManageLeX"
             textSize = 14f
             letterSpacing = 0.08f
-            setTextColor(if (darkMode) Color.rgb(190, 170, 255) else purple)
+            setTextColor(if (darkMode) Color.rgb(205, 185, 255) else purple)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
         }
@@ -301,18 +338,28 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(0, dp(8), 0, dp(4))
         }
 
+        // نوار شیشه‌ای پایین صفحه
         val bottomBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(8), dp(6), dp(8), dp(6))
-            setBackgroundColor(cardColor())
+            background = glassDrawable(24)
+            elevation = dp(12).toFloat()
+            clipToOutline = true
         }
 
         val learnedButton = MaterialButton(this).apply {
             text = "واژه‌های من"
             isAllCaps = false
             textSize = 15f
-            cornerRadius = dp(14)
+            cornerRadius = dp(16)
+            backgroundTintList = ColorStateList.valueOf(
+                if (darkMode) Color.argb(110, 100, 85, 125)
+                else Color.argb(130, 255, 255, 255)
+            )
+            strokeWidth = dp(1)
+            strokeColor = ColorStateList.valueOf(glassStroke())
+            setTextColor(textColor())
             setOnClickListener { showLearnedWordsDialog() }
         }
 
@@ -320,42 +367,39 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "تقویم یادگیری"
             isAllCaps = false
             textSize = 15f
-            cornerRadius = dp(14)
+            cornerRadius = dp(16)
+            backgroundTintList = ColorStateList.valueOf(
+                if (darkMode) Color.argb(110, 100, 85, 125)
+                else Color.argb(130, 255, 255, 255)
+            )
+            strokeWidth = dp(1)
+            strokeColor = ColorStateList.valueOf(glassStroke())
+            setTextColor(textColor())
             setOnClickListener { showStatsDialog() }
         }
 
-        // دکمه تنظیمات با آیکون چرخ‌دنده
         val settingsButton = TextView(this).apply {
             contentDescription = "تنظیمات"
             text = "⚙"
-            textSize = 28f
+            textSize = 27f
             gravity = Gravity.CENTER
-            setTextColor(
-                if (darkMode) Color.rgb(220, 210, 240) else purple
-            )
+            setTextColor(if (darkMode) Color.rgb(225, 210, 255) else purple)
             setPadding(dp(6), dp(4), dp(6), dp(4))
-
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(14).toFloat()
-                setColor(cardColor())
-            }
-
-            setOnClickListener {
-                showSettingsDialog()
-            }
+            background = glassDrawable(16)
+            elevation = dp(3).toFloat()
+            setOnClickListener { showSettingsDialog() }
         }
 
         bottomBar.addView(
             learnedButton,
-            LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+            LinearLayout.LayoutParams(0, dp(46), 1f).apply {
                 marginEnd = dp(4)
             }
         )
 
         bottomBar.addView(
             statsButton,
-            LinearLayout.LayoutParams(0, dp(48), 1.25f).apply {
+            LinearLayout.LayoutParams(0, dp(46), 1.25f).apply {
                 marginStart = dp(4)
                 marginEnd = dp(4)
             }
@@ -363,7 +407,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         bottomBar.addView(
             settingsButton,
-            LinearLayout.LayoutParams(dp(52), dp(48)).apply {
+            LinearLayout.LayoutParams(dp(50), dp(46)).apply {
                 marginStart = dp(4)
             }
         )
@@ -378,7 +422,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         progressBar = LinearProgressIndicator(this).apply {
             trackThickness = dp(7)
             trackCornerRadius = dp(8)
-            setIndicatorColor(if (darkMode) Color.rgb(190, 170, 255) else purple)
+            setIndicatorColor(if (darkMode) Color.rgb(205, 185, 255) else purple)
             trackColor = if (darkMode) Color.rgb(75, 68, 88) else Color.rgb(230, 224, 240)
             max = todayWords.size.coerceAtLeast(1)
             progress = 0
@@ -394,6 +438,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             isAllCaps = false
             textSize = 17f
             cornerRadius = dp(16)
+            backgroundTintList = ColorStateList.valueOf(glassFill())
+            strokeWidth = dp(1)
+            strokeColor = ColorStateList.valueOf(glassStroke())
+            setTextColor(textColor())
             setOnClickListener {
                 if (lesson > 0) {
                     lesson--
@@ -434,11 +482,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setTextColor(secondaryColor())
             gravity = Gravity.CENTER
             setPadding(dp(14), dp(7), dp(14), dp(7))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(30).toFloat()
-                setColor(if (darkMode) Color.rgb(65, 57, 78) else Color.rgb(240, 235, 248))
-            }
+            background = glassDrawable(
+                30,
+                if (darkMode) Color.argb(100, 110, 90, 140)
+                else Color.argb(130, 235, 226, 250)
+            )
         }
 
         cardText = TextView(this).apply {
@@ -468,10 +516,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         val card = MaterialCardView(this).apply {
             radius = dp(28).toFloat()
-            cardElevation = dp(2).toFloat()
+            cardElevation = dp(10).toFloat()
             strokeWidth = dp(1)
-            strokeColor = if (darkMode) Color.rgb(75, 68, 88) else Color.rgb(232, 226, 240)
-            setCardBackgroundColor(cardColor())
+            strokeColor = glassStroke()
+            setCardBackgroundColor(glassFill())
             isClickable = false
             addView(cardContent)
         }
@@ -481,12 +529,11 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             isAllCaps = false
             textSize = 16f
             cornerRadius = dp(18)
-            setTextColor(secondaryColor())
-            backgroundTintList = ColorStateList.valueOf(cardColor())
+            setTextColor(textColor())
+            backgroundTintList = ColorStateList.valueOf(glassFill())
             strokeWidth = dp(1)
-            strokeColor = ColorStateList.valueOf(
-                if (darkMode) Color.rgb(100, 90, 115) else Color.rgb(202, 196, 208)
-            )
+            strokeColor = ColorStateList.valueOf(glassStroke())
+            elevation = dp(4).toFloat()
             isEnabled = ttsReady
 
             setOnClickListener {
@@ -505,6 +552,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             cornerRadius = dp(18)
             backgroundTintList = ColorStateList.valueOf(purple)
             setTextColor(Color.WHITE)
+            elevation = dp(7).toFloat()
         }
 
         answerRow = LinearLayout(this).apply {
@@ -561,7 +609,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(bgColor())
+            background = pageBackground()
 
             addView(
                 scrollView,
@@ -570,7 +618,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
             addView(
                 bottomBar,
-                LinearLayout.LayoutParams(-1, dp(60))
+                LinearLayout.LayoutParams(-1, dp(66)).apply {
+                    setMargins(dp(12), dp(5), dp(12), dp(5))
+                }
             )
         }
 
@@ -582,9 +632,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
 
             val params = bottomBar.layoutParams as LinearLayout.LayoutParams
-            params.bottomMargin = bottomInset
+            params.bottomMargin = dp(5) + bottomInset
             bottomBar.layoutParams = params
-
             insets
         }
 
@@ -662,7 +711,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
 
         if (revealed) showAnswers()
-
         applyPersianFont(root)
     }
 
@@ -684,14 +732,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             isAllCaps = false
             textSize = 17f
             cornerRadius = dp(18)
-            backgroundTintList = ColorStateList.valueOf(
-                if (darkMode) Color.rgb(65, 57, 78) else Color.rgb(245, 239, 247)
-            )
+            backgroundTintList = ColorStateList.valueOf(glassFill())
             setTextColor(textColor())
             strokeWidth = dp(1)
-            strokeColor = ColorStateList.valueOf(
-                if (darkMode) Color.rgb(100, 90, 115) else Color.rgb(202, 196, 208)
-            )
+            strokeColor = ColorStateList.valueOf(glassStroke())
             setOnClickListener { next(true) }
         }
 
@@ -720,8 +764,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val studiedDays = readStringSet("study_days").toMutableSet()
         studiedDays.add(today)
 
-        val editor = prefs.edit()
-            .putStringSet("study_days", studiedDays)
+        val editor = prefs.edit().putStringSet("study_days", studiedDays)
 
         if (wrong) {
             editor.putInt(
@@ -733,10 +776,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             val old = JSONArray(prefs.getString(nextKey, "[]"))
             val ids = mutableSetOf<Int>()
 
-            for (i in 0 until old.length()) {
-                ids.add(old.optInt(i, -1))
-            }
-
+            for (i in 0 until old.length()) ids.add(old.optInt(i, -1))
             if (wordId in words.indices) ids.add(wordId)
 
             editor.putString(nextKey, JSONArray(ids.toList()).toString())
