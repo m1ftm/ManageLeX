@@ -7,7 +7,7 @@ on:
     branches: [ main ]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -59,9 +59,24 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle --no-daemon assembleDebug
 
-      - name: Upload APK
+      - name: Prepare direct-download APK
+        run: |
+          APK_PATH="$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$APK_PATH"
+          cp "$APK_PATH" ManageLeX.apk
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: ManageLeX-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: ManageLeX.apk
           if-no-files-found: error
+
+      - name: Publish direct APK download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: managelex-build-${{ github.run_number }}
+          name: ManageLeX build #${{ github.run_number }}
+          files: ManageLeX.apk
+          make_latest: true
+          fail_on_unmatched_files: true
