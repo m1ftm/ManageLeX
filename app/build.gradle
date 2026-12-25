@@ -16,6 +16,21 @@ android {
         versionName '1.0'
     }
 
+    signingConfigs {
+        stable {
+            storeFile file("managelex-release.jks")
+            storePassword System.getenv("KEYSTORE_PASSWORD")
+            keyAlias System.getenv("KEY_ALIAS")
+            keyPassword System.getenv("KEY_PASSWORD")
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.stable
+        }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -25,6 +40,7 @@ android {
         jvmTarget = '17'
     }
 }
+
 dependencies {
     implementation 'com.google.android.material:material:1.12.0'
 }
