@@ -35,6 +35,23 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > app/managelex-release.jks
           test -s app/managelex-release.jks
 
+      - name: Validate signing key
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -e
+          echo "Checking keystore password and alias..."
+          keytool -list -keystore app/managelex-release.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          echo "Checking private-key password..."
+          printf 'ManageLeX signing check' > signing-check.txt
+          jar cf signing-check.jar signing-check.txt
+          jarsigner -keystore app/managelex-release.jks -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" -signedjar signing-check-signed.jar signing-check.jar "$KEY_ALIAS"
+          jarsigner -verify signing-check-signed.jar >/dev/null
+          rm -f signing-check.txt signing-check.jar signing-check-signed.jar
+          echo "Signing key validation passed."
+
       - name: Build APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
