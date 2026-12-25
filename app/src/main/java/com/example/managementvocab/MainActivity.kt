@@ -1,3 +1,4 @@
+
 package com.example.managementvocab
 
 import android.app.Activity
@@ -57,12 +58,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     private val purple = Color.rgb(103, 80, 164)
 
-    // فونت فارسی B Mitra
     private val persianTypeface by lazy {
         resources.getFont(R.font.b_mitra)
     }
 
-    // اعمال فونت فارسی روی متن‌های فارسی
     private fun applyPersianFont(view: View) {
         if (view is TextView) {
             val hasPersian = view.text.any {
@@ -294,7 +293,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val learnedButton = MaterialButton(this).apply {
             text = "واژه‌های من"
             isAllCaps = false
-            textSize = 12f
+            textSize = 15f
             cornerRadius = dp(14)
             setOnClickListener { showLearnedWordsDialog() }
         }
@@ -302,7 +301,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val statsButton = MaterialButton(this).apply {
             text = "تقویم یادگیری"
             isAllCaps = false
-            textSize = 12f
+            textSize = 15f
             cornerRadius = dp(14)
             setOnClickListener { showStatsDialog() }
         }
@@ -339,7 +338,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         )
 
         progress = TextView(this).apply {
-            textSize = 14f
+            textSize = 16f
             setTextColor(secondaryColor())
             gravity = Gravity.CENTER
             setPadding(0, dp(12), 0, dp(12))
@@ -362,6 +361,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         previousButton = MaterialButton(this).apply {
             text = "درس قبلی"
             isAllCaps = false
+            textSize = 17f
             cornerRadius = dp(16)
             setOnClickListener {
                 if (lesson > 0) {
@@ -374,6 +374,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         nextButton = MaterialButton(this).apply {
             text = "درس بعدی"
             isAllCaps = false
+            textSize = 17f
             cornerRadius = dp(16)
             backgroundTintList = ColorStateList.valueOf(purple)
             setTextColor(Color.WHITE)
@@ -398,7 +399,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         )
 
         categoryLabel = TextView(this).apply {
-            textSize = 12f
+            textSize = 15f
             setTextColor(secondaryColor())
             gravity = Gravity.CENTER
             setPadding(dp(14), dp(7), dp(14), dp(7))
@@ -447,7 +448,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         speakButton = MaterialButton(this).apply {
             text = "شنیدن تلفظ آمریکایی"
             isAllCaps = false
-            textSize = 14f
+            textSize = 16f
             cornerRadius = dp(18)
             setTextColor(secondaryColor())
             backgroundTintList = ColorStateList.valueOf(cardColor())
@@ -469,7 +470,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         reveal = MaterialButton(this).apply {
             text = "نمایش معنی"
             isAllCaps = false
-            textSize = 15f
+            textSize = 18f
             cornerRadius = dp(18)
             backgroundTintList = ColorStateList.valueOf(purple)
             setTextColor(Color.WHITE)
@@ -507,21 +508,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         root.addView(
             speakButton,
-            LinearLayout.LayoutParams(-1, dp(52)).apply {
+            LinearLayout.LayoutParams(-1, dp(56)).apply {
                 bottomMargin = dp(10)
             }
         )
 
         root.addView(
             reveal,
-            LinearLayout.LayoutParams(-1, dp(54)).apply {
+            LinearLayout.LayoutParams(-1, dp(62)).apply {
                 bottomMargin = dp(12)
             }
         )
 
         root.addView(answerRow, LinearLayout.LayoutParams(-1, -2))
 
-        // چیدمان صفحه و نوار پایین با رعایت فضای ناوبری اندروید
         val scrollView = ScrollView(this).apply {
             isFillViewport = true
             clipToPadding = false
@@ -588,6 +588,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             val restart = MaterialButton(this).apply {
                 text = "مرور دوباره واژه‌های این درس"
                 isAllCaps = false
+                textSize = 17f
                 cornerRadius = dp(18)
                 setOnClickListener {
                     index = 0
@@ -597,7 +598,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 }
             }
 
-            answerRow.addView(restart, LinearLayout.LayoutParams(-1, dp(52)))
+            answerRow.addView(restart, LinearLayout.LayoutParams(-1, dp(56)))
             applyPersianFont(root)
             return
         }
@@ -610,11 +611,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         speakButton.visibility = View.VISIBLE
         reveal.visibility = View.VISIBLE
-        reveal.text = if (revealed) w.fa else "نمایش معنی"
+
+        reveal.text = if (revealed) {
+            "${w.fa}\n\nبلدی؟ پاسخ را انتخاب کن."
+        } else {
+            "نمایش معنی"
+        }
+
+        reveal.textSize = if (revealed) 22f else 18f
+        reveal.typeface = Typeface.create(persianTypeface, Typeface.BOLD)
 
         reveal.setOnClickListener {
             revealed = true
             reveal.text = "${w.fa}\n\nبلدی؟ پاسخ را انتخاب کن."
+            reveal.textSize = 22f
+            reveal.typeface = Typeface.create(persianTypeface, Typeface.BOLD)
             showAnswers()
             applyPersianFont(root)
         }
@@ -630,6 +641,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val yes = MaterialButton(this).apply {
             text = "بلدم  ✓"
             isAllCaps = false
+            textSize = 17f
             cornerRadius = dp(18)
             backgroundTintList = ColorStateList.valueOf(Color.rgb(56, 112, 91))
             setTextColor(Color.WHITE)
@@ -639,6 +651,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val no = MaterialButton(this).apply {
             text = "اشتباه کردم"
             isAllCaps = false
+            textSize = 17f
             cornerRadius = dp(18)
             backgroundTintList = ColorStateList.valueOf(
                 if (darkMode) Color.rgb(65, 57, 78) else Color.rgb(245, 239, 247)
@@ -653,14 +666,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         answerRow.addView(
             yes,
-            LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+            LinearLayout.LayoutParams(0, dp(56), 1f).apply {
                 marginEnd = dp(6)
             }
         )
 
         answerRow.addView(
             no,
-            LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+            LinearLayout.LayoutParams(0, dp(56), 1f).apply {
                 marginStart = dp(6)
             }
         )
@@ -751,13 +764,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         val search = EditText(this).apply {
             hint = "جست‌وجوی کلمه، معنی یا دسته‌بندی"
-            textSize = 15f
+            textSize = 18f
             maxLines = 1
         }
 
         val countLabel = TextView(this).apply {
             text = "تعداد واژه‌های یادگرفته‌شده: ${learnedWords.size}"
-            textSize = 14f
+            textSize = 17f
             setTextColor(textColor())
             setPadding(0, dp(8), 0, dp(8))
         }
@@ -829,7 +842,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         val goalLabel = TextView(this).apply {
             text = "تعداد واژه‌های جدید در هر درس"
-            textSize = 16f
+            textSize = 18f
             setTextColor(textColor())
         }
 
@@ -848,7 +861,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         val darkSwitch = Switch(this).apply {
             text = "حالت تاریک"
-            textSize = 16f
+            textSize = 18f
             setTextColor(textColor())
             isChecked = darkMode
             setPadding(0, dp(18), 0, dp(8))
@@ -903,14 +916,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 "درصد پاسخ درست: $accuracy٪\n" +
                 "روزهای مطالعه: ${days.size}"
 
-            textSize = 16f
+            textSize = 18f
             setTextColor(textColor())
             setLineSpacing(dp(5).toFloat(), 1f)
         }
 
         val calendarTitle = TextView(this).apply {
             text = "\nتقویم مطالعه\nروزهای مطالعه‌شده با رنگ مشخص شده‌اند."
-            textSize = 15f
+            textSize = 17f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(textColor())
             setPadding(0, dp(12), 0, dp(4))
@@ -944,7 +957,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 "تاریخ‌های مطالعه:\n" + days.joinToString("\n")
             }
 
-            textSize = 13f
+            textSize = 16f
             setTextColor(secondaryColor())
             setPadding(0, dp(8), 0, dp(4))
         }
