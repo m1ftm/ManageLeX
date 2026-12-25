@@ -71,12 +71,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
 
             if (hasPersian) {
-                // جلوگیری از افزایش تکراری اندازه فونت
                 val originalSize = (view.tag as? Float) ?: view.textSize.also {
                     view.tag = it
                 }
 
-                // افزایش ۲ واحدی فونت فارسی
                 val extraSize = android.util.TypedValue.applyDimension(
                     android.util.TypedValue.COMPLEX_UNIT_SP,
                     2f,
@@ -88,11 +86,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     originalSize + extraSize
                 )
 
-                // وسط‌چین افقی و عمودی
                 view.gravity = Gravity.CENTER
                 view.textAlignment = View.TEXT_ALIGNMENT_CENTER
 
-                // حفظ فونت میترا و ضخامت نوشته
                 val style = if (
                     ((view.typeface?.style ?: Typeface.NORMAL) and Typeface.BOLD) != 0
                 ) Typeface.BOLD else Typeface.NORMAL
@@ -328,13 +324,27 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setOnClickListener { showStatsDialog() }
         }
 
-        val settingsButton = MaterialButton(this).apply {
-            text = "⚙"
+        // دکمه تنظیمات با آیکون تصویری، بدون بریده‌شدن
+        val settingsButton = ImageButton(this).apply {
             contentDescription = "تنظیمات"
-            isAllCaps = false
-            textSize = 23f
-            cornerRadius = dp(14)
-            setOnClickListener { showSettingsDialog() }
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(14).toFloat()
+                setColor(cardColor())
+            }
+
+            setImageResource(android.R.drawable.ic_menu_preferences)
+
+            imageTintList = ColorStateList.valueOf(
+                if (darkMode) Color.rgb(220, 210, 240) else purple
+            )
+
+            setOnClickListener {
+                showSettingsDialog()
+            }
         }
 
         bottomBar.addView(
@@ -354,7 +364,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
         bottomBar.addView(
             settingsButton,
-            LinearLayout.LayoutParams(dp(58), dp(48)).apply {
+            LinearLayout.LayoutParams(dp(52), dp(48)).apply {
                 marginStart = dp(4)
             }
         )
