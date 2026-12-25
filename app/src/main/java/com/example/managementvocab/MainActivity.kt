@@ -71,6 +71,28 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             }
 
             if (hasPersian) {
+                // جلوگیری از افزایش تکراری اندازه فونت
+                val originalSize = (view.tag as? Float) ?: view.textSize.also {
+                    view.tag = it
+                }
+
+                // افزایش ۲ واحدی فونت فارسی
+                val extraSize = android.util.TypedValue.applyDimension(
+                    android.util.TypedValue.COMPLEX_UNIT_SP,
+                    2f,
+                    resources.displayMetrics
+                )
+
+                view.setTextSize(
+                    android.util.TypedValue.COMPLEX_UNIT_PX,
+                    originalSize + extraSize
+                )
+
+                // وسط‌چین افقی و عمودی
+                view.gravity = Gravity.CENTER
+                view.textAlignment = View.TEXT_ALIGNMENT_CENTER
+
+                // حفظ فونت میترا و ضخامت نوشته
                 val style = if (
                     ((view.typeface?.style ?: Typeface.NORMAL) and Typeface.BOLD) != 0
                 ) Typeface.BOLD else Typeface.NORMAL
